@@ -19,12 +19,26 @@ export async function getGmailConfig(): Promise<GmailConfig> {
 export async function setGmailConfig(cfg: GmailConfig) {
   await db().settings.put({ key: "gmail.config", value: { ...(await getGmailConfig()), ...cfg } });
 }
-export async function getGmailTokens(): Promise<GmailTokens | null> {
-  return ((await db().settings.get("gmail.tokens"))?.value as GmailTokens) || null;
+function tokenSlot(actor: string) {
+  return "gmail.tokens:" + actor;
 }
-export async function setGmailTokens(t: GmailTokens | null) {
-  if (t === null) await db().settings.delete("gmail.tokens");
-  else await db().settings.put({ key: "gmail.tokens", value: t });
+export async function getGmailTokens(): Promise<GmailTokens | null> {
+  const actor = getActorId();
+  return db().transaction("rw", db().settings, db().emailAccounts, async () => {
+    const current = await db().settings.get(tokenSlot(actor));
+    if (current) return current.value as GmailTokens;
+    const legacy = (await db().settings.get("gmail.tokens"))?.value as GmailTokens | undefined;
+    if (!legacy) return null;
+    const account = await db().emailAccounts.get("gmail:" + (legacy.email || "primary"));
+    if (account?.userId !== actor) return null;
+    await db().settings.put({key:tokenSlot(actor),value:legacy});
+    await db().settings.delete("gmail.tokens");
+    return legacy;
+  });
+}
+export async function setGmailTokens(t: GmailTokens | null, actor = getActorId()) {
+  if (t === null) await db().settings.delete(tokenSlot(actor));
+  else await db().settings.put({ key: tokenSlot(actor), value: t });
 }
 export async function getIMAPConfig(): Promise<IMAPConfig> {
   return ((await db().settings.get("imap.config"))?.value as IMAPConfig) || {};
@@ -42,10 +56,17 @@ export async function setAICfg(cfg: AICfg) {
 // ── Gmail OAuth ──
 export async function buildGmailAuthURL(): Promise<string | null> {
   const cfg = await getGmailConfig();
-  if (!cfg.clientId) return null;
+  let clientId = cfg.clientId;
+  if (!clientId) {
+    const result = await fetch("/api/integrations/gmail/exchange");
+    clientId = result.ok ? (await result.json()).clientId : undefined;
+  }
+  if (!clientId) return null;
+  const state = crypto.randomUUID();
+  sessionStorage.setItem("lifehub.gmail.authorization", JSON.stringify({state,actor:getActorId()}));
   const redirect = cfg.redirectUri || GMAIL_DEFAULT_REDIRECT;
   const params = new URLSearchParams({
-    client_id: cfg.clientId,
+    client_id: clientId, state,
     redirect_uri: redirect,
     response_type: "code",
     access_type: "offline",
@@ -55,9 +76,12 @@ export async function buildGmailAuthURL(): Promise<string | null> {
   return "https://accounts.google.com/o/oauth2/v2/auth?" + params.toString();
 }
 
-export async function exchangeGmailCode(code: string): Promise<boolean> {
+export async function exchangeGmailCode(code: string, state: string | null): Promise<boolean> {
   const cfg = await getGmailConfig();
-  if (!cfg.clientId || !cfg.clientSecret) return false;
+  const pending = JSON.parse(sessionStorage.getItem("lifehub.gmail.authorization") || "null");
+  if (!state || pending?.state !== state) return false;
+  sessionStorage.removeItem("lifehub.gmail.authorization");
+  const owner = pending.actor as string;
   const redirect = cfg.redirectUri || GMAIL_DEFAULT_REDIRECT;
   const r = await fetch("/api/integrations/gmail/exchange", {
     method: "POST",
@@ -72,11 +96,11 @@ export async function exchangeGmailCode(code: string): Promise<boolean> {
     refreshToken: j.refreshToken,
     expiresAt: Date.now() + ((j.expiresIn || 3600) - 60) * 1000,
     email: j.email || "",
-  });
+  }, owner);
   // upsert account row
   await db().emailAccounts.put({
     id: "gmail:" + (j.email || "primary"),
-    userId: getActorId(),
+    userId: owner,
     source: "gmail",
     address: j.email || "primary",
     addedAt: Date.now(),
@@ -84,12 +108,13 @@ export async function exchangeGmailCode(code: string): Promise<boolean> {
   return true;
 }
 
-async function ensureFreshGmailToken(): Promise<string | null> {
+export async function ensureFreshGmailToken(): Promise<string | null> {
+  const actor = getActorId();
   const t = await getGmailTokens();
   if (!t) return null;
   if (Date.now() < t.expiresAt) return t.accessToken;
   const cfg = await getGmailConfig();
-  if (!cfg.clientId || !cfg.clientSecret) return null;
+
   const r = await fetch("/api/integrations/gmail/refresh", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -98,7 +123,7 @@ async function ensureFreshGmailToken(): Promise<string | null> {
   if (!r.ok) return null;
   const j = await r.json();
   if (!j.accessToken) return null;
-  await setGmailTokens({ ...t, accessToken: j.accessToken, expiresAt: Date.now() + ((j.expiresIn || 3600) - 60) * 1000 });
+  await setGmailTokens({ ...t, accessToken: j.accessToken, expiresAt: Date.now() + ((j.expiresIn || 3600) - 60) * 1000 }, actor);
   return j.accessToken;
 }
 
@@ -110,6 +135,7 @@ export async function disconnectGmail() {
 
 // ── sync ──
 export async function syncGmailUnread(limit = 25): Promise<{ added: number; total: number } | { error: string } | null> {
+  const actor = getActorId();
   const access = await ensureFreshGmailToken();
   if (!access) return { error: "no-token" };
   const tokens = await getGmailTokens();
@@ -127,13 +153,13 @@ export async function syncGmailUnread(limit = 25): Promise<{ added: number; tota
   const accountId = "gmail:" + (tokens?.email || "primary");
 
   const all = await db().emails.where("accountId").equals(accountId).toArray();
-  const existing = new Map(all.map(e => [e.externalId, e]));
+  const existing = new Map(all.filter(e => e.userId === actor).map(e => [e.externalId, e]));
   let added = 0;
   for (const m of j.messages) {
     if (existing.has(m.id)) continue;
     const row: EmailRow = {
-      id: uid(),
-      userId: getActorId(),
+      id: JSON.stringify([actor,accountId,m.id]),
+      userId: actor,
       accountId,
       source: "gmail",
       externalId: m.id,
@@ -148,7 +174,10 @@ export async function syncGmailUnread(limit = 25): Promise<{ added: number; tota
       starred: !!m.starred,
       processed: false,
     };
-    await db().emails.add(row);
+    if (actor !== getActorId()) throw Error("Workspace changed. Try again.");
+    await db().transaction("rw", db().emails, async () => {
+      if (!(await db().emails.get(row.id))) await db().emails.add(row);
+    });
     added++;
   }
   return { added, total: j.messages.length };

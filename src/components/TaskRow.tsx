@@ -79,6 +79,7 @@ export function TaskRow({ t }: { t: TaskModel }) {
       )}
 
       <div className="task-meta">
+        {t.gmailThread && <a className="chip" href={"https://mail.google.com/mail/u/?authuser="+encodeURIComponent(t.gmailAccount || "")+"#all/"+encodeURIComponent(t.gmailThread)} target="_blank" rel="noreferrer">Source email</a>}
         {t.focus && <span className="chip focus" title="Focus">★</span>}
         {t.chipLabel && <span className={"chip " + (t.chipCls || "")}>{t.chipLabel}</span>}
         {t.due && <span className={t.urgent ? "due-soon" : ""}>{t.due}</span>}

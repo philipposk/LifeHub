@@ -47,13 +47,13 @@ export default function EmailPage() {
 
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(""), 3500); };
 
-  const tokens = useLiveQuery(getGmailTokens, []);
+  const tokens = useLiveQuery(getGmailTokens, [actorId]);
 
   const saveGmail = async () => { await setGmailConfig({ clientId, clientSecret, redirectUri }); flash("Gmail config saved."); };
   const connectGmail = async () => {
     await setGmailConfig({ clientId, clientSecret, redirectUri });
     const url = await buildGmailAuthURL();
-    if (!url) { flash("Set clientId first."); return; }
+    if (!url) { flash("Google sign-in needs an OAuth client. Configure it here or ask the LifeHub owner to enable it."); return; }
     window.location.href = url;
   };
   const disconnect = async () => { await disconnectGmail(); flash("Disconnected."); };
@@ -108,7 +108,7 @@ export default function EmailPage() {
         <div className="settings-row"><label>Redirect URI</label><input type="text" value={redirectUri} onChange={e => setRedirectUri(e.target.value)} /></div>
         <div className="settings-row" style={{ borderTop: "none" }}>
           <button className="btn-primary" onClick={saveGmail} disabled={!clientId}>Save</button>
-          <button className="tool-btn" onClick={connectGmail} disabled={!clientId || !clientSecret}>Connect</button>
+          <button className="tool-btn" onClick={connectGmail} >Connect</button>
           {tokens && <button className="tool-btn" onClick={disconnect}>Disconnect ({tokens.email})</button>}
           {tokens && <button className="tool-btn" onClick={sync}>Sync now</button>}
         </div>

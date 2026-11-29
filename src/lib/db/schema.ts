@@ -11,6 +11,8 @@ export interface UserRow {
 }
 
 export interface TaskRow {
+  gmailThread?: string;
+  gmailAccount?: string;
   id: string;
   userId: string;
   text: string;
@@ -174,6 +176,7 @@ export interface EmailAccountRow {
 }
 
 export interface EmailRow {
+  briefing?: import("../integrations/briefing").Proposal;
   id: string;
   userId: string;
   accountId: string;
