@@ -2,11 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
+export async function GET() {
+  return NextResponse.json({ clientId: process.env.GOOGLE_CLIENT_SECRET ? process.env.GOOGLE_CLIENT_ID || null : null });
+}
+
 export async function POST(req: NextRequest) {
-  const { code, clientId, clientSecret, redirectUri } = await req.json();
+  const { code, clientId: customId, clientSecret: customSecret, redirectUri } = await req.json();
+  const clientId = customId || process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = customId ? customSecret : process.env.GOOGLE_CLIENT_SECRET;
   if (!code || !clientId || !clientSecret || !redirectUri) {
     return NextResponse.json({ error: "missing fields" }, { status: 400 });
   }
+  if (!customId && redirectUri !== req.nextUrl.origin + "/integrations/email/callback") return NextResponse.json({error:"Invalid callback"}, {status:400});
   const form = new URLSearchParams({
     code, client_id: clientId, client_secret: clientSecret,
     redirect_uri: redirectUri, grant_type: "authorization_code",

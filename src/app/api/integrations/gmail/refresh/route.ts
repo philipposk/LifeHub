@@ -3,7 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  const { refreshToken, clientId, clientSecret } = await req.json();
+  const { refreshToken, clientId: customId, clientSecret: customSecret } = await req.json();
+  const clientId = customId || process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = customId ? customSecret : process.env.GOOGLE_CLIENT_SECRET;
   if (!refreshToken || !clientId || !clientSecret) {
     return NextResponse.json({ error: "missing fields" }, { status: 400 });
   }

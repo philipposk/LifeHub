@@ -1,4 +1,5 @@
 "use client";
+import { MailBriefing, MailSuggestion } from "@/components/MailBriefing";
 import Link from "next/link";
 import { useActorId, useInboxCaptures } from "@/lib/db/hooks";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -45,6 +46,7 @@ export default function InboxPage() {
         <Link href="/integrations/email" className="tool-btn">Email settings →</Link>
       </div>
 
+      <MailBriefing key={actorId} />
       {total === 0 && (
         <div style={{ padding: 60, textAlign: "center", color: "var(--muted)" }}>
           Inbox empty. Capture from Today or connect Gmail in <Link href="/integrations/email">Email integration</Link>.
@@ -73,6 +75,7 @@ export default function InboxPage() {
                   <button className="tool-btn" onClick={() => discardEmail(e.id)}>Done</button>
                 </div>
               </div>
+              {e.briefing && <MailSuggestion mail={e} />}
             </div>
           ))}
         </div>

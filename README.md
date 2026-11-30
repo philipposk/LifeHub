@@ -25,3 +25,11 @@ npm run dev   # http://localhost:5175
 ```
 
 First load seeds a `local-guest` user with sample data. Optional setup (Gmail OAuth, OpenAI key, calendar import, sync) is documented in `.env.local.example`. The full mail-reader companion app is `Postbox`. MIT licensed.
+
+### Catch me up
+
+From Inbox, connect Gmail and choose Claude or OpenAI. Each run reviews up to five previously unreviewed messages from the unread/starred selection. Only bounded excerpts and candidate project and task names go to the selected provider. Proposals are cached on this device. Review the quoted evidence, select an existing task or project if needed, and save. The task and worklog are committed together and use the existing workspace sync queue. Add project names under Areas.
+
+Users may supply a provider key for the current screen session. An operator can instead configure a server key and set LIFEHUB_AI_OWNER_ID to the authorized Supabase user ID. Local development supports same-origin loopback requests. Google OAuth can be configured once through server-side GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or through the existing personal email settings. Register the app origin plus /integrations/email/callback as a Google redirect URI.
+
+Catch-up tests run with Node 22.18 or newer using `node --test tests/briefing.test.mjs`.

@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
-import { useAreas } from "@/lib/db/hooks";
-import { db } from "@/lib/db/schema";
+import { useAreas, enqueue } from "@/lib/db/hooks";
+import { db, uid, getActorId } from "@/lib/db/schema";
 
 export default function AreasPage() {
+  const [name,setName] = useState("");
   const areas = useAreas() || [];
   const [edit, setEdit] = useState<Record<string, { name: string; color: string }>>({});
 
@@ -23,6 +24,18 @@ export default function AreasPage() {
         </div>
       </div>
       <div className="card" style={{ padding: 16 }}>
+        <form className="brief-controls" onSubmit={async e => {
+          e.preventDefault();
+          const title = name.trim();
+          if (!title || areas.some(a => a.name.toLowerCase() === title.toLowerCase())) return;
+          const area = {id:uid(),userId:getActorId(),name:title,color:"#537b60",cls:"work"};
+          await db().transaction("rw",db().areas,db().syncQueue,async () => {
+            await db().areas.add(area);
+            await enqueue("areas",area.id,"upsert",area);
+          });
+          setName("");
+        }}><label>Project or area name<input maxLength={160} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. OBFCM annual report" /></label>
+          <button className="btn-primary" disabled={!name.trim()}>Add project</button></form>
         {areas.map(a => {
           const e = edit[a.id];
           return (
