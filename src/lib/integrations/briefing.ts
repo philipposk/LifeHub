@@ -37,7 +37,12 @@ export function validateProposal(
   ) {
     throw Error("Missing source evidence");
   }
-  if (p.due && !p.evidence.includes(p.due)) {
+  const explicitDeadline =
+    p.kind === "task" &&
+    /\b(?:by|due(?: on)?)\s+(?:today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.test(
+      p.evidence,
+    );
+  if ((!p.due && explicitDeadline) || (p.due && !p.evidence.includes(p.due))) {
     const sourceDay = new Date(context.received + "T12:00:00Z");
     const weekdays = [
       "sunday",
