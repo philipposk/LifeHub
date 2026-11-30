@@ -11,6 +11,7 @@ export interface UserRow {
 }
 
 export interface TaskRow {
+  mailBody?: string;
   gmailThread?: string;
   gmailAccount?: string;
   id: string;
@@ -30,6 +31,7 @@ export interface TaskRow {
 }
 
 export interface NoteRow {
+  sourceUrl?: string;
   id: string;
   userId: string;
   title: string;
@@ -176,6 +178,7 @@ export interface EmailAccountRow {
 }
 
 export interface EmailRow {
+  savedRecords?: Partial<Record<"task" | "note", string>>;
   briefing?: import("../integrations/briefing").Proposal;
   id: string;
   userId: string;

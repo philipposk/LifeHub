@@ -44,6 +44,7 @@ export function TaskRow({ t }: { t: TaskModel }) {
   const remove = async () => { setMenu(false); await deleteTask(t.id); toast.toast("Task deleted"); };
 
   return (
+    <>
     <div className={"task" + (t.done ? " done" : "")}>
       <button
         type="button"
@@ -99,5 +100,10 @@ export function TaskRow({ t }: { t: TaskModel }) {
         </div>
       </div>
     </div>
+    {t.mailBody && <details className="task-mail-body">
+      <summary>Read full email</summary>
+      <div>{t.mailBody}</div>
+    </details>}
+    </>
   );
 }

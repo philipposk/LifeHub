@@ -1,4 +1,5 @@
 "use client";
+import { MailReader, MailSaveButtons } from "@/components/MailSaveButtons";
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db/schema";
@@ -9,7 +10,7 @@ import {
   getAICfg, setAICfg,
   GMAIL_DEFAULT_REDIRECT, summarizeEmail,
 } from "@/lib/integrations/email";
-import { addTask, addNote, useActorId } from "@/lib/db/hooks";
+import { useActorId } from "@/lib/db/hooks";
 
 export default function EmailPage() {
   const actorId = useActorId();
@@ -73,14 +74,6 @@ export default function EmailPage() {
 
   const shown = emails.filter(e => filter === "all" || (filter === "unread" && e.unread) || (filter === "starred" && e.starred));
 
-  const promote = async (id: string, kind: "task" | "note") => {
-    const e = await db().emails.get(id);
-    if (!e) return;
-    const text = `${e.from}: ${e.subject}${e.snippet ? " — " + e.snippet : ""}`;
-    if (kind === "task") await addTask(e.subject || text, "today");
-    else await addNote(e.subject || "Email", text);
-    await db().emails.update(id, { promoted: kind, processed: true });
-  };
   const summarize = async (id: string) => { await summarizeEmail(id); };
   const togglProcessed = async (id: string, processed: boolean) => { await db().emails.update(id, { processed: !processed }); };
 
@@ -99,7 +92,9 @@ export default function EmailPage() {
       </div>
 
       <div className="settings-section">
-        <h3>Gmail (OAuth)</h3>
+        <h3>Gmail</h3>
+        <p className="settings-hint">Choose Connect and allow LifeHub to view your email messages and settings on Google.</p>
+        <details><summary>Use your own Google client</summary>
         <div className="settings-hint" style={{ marginBottom: 10 }}>
           Create an OAuth client in Google Cloud Console (Application type: Web). Add redirect URI: <code>{GMAIL_DEFAULT_REDIRECT}</code>. Paste the client id + secret below.
         </div>
@@ -108,6 +103,9 @@ export default function EmailPage() {
         <div className="settings-row"><label>Redirect URI</label><input type="text" value={redirectUri} onChange={e => setRedirectUri(e.target.value)} /></div>
         <div className="settings-row" style={{ borderTop: "none" }}>
           <button className="btn-primary" onClick={saveGmail} disabled={!clientId}>Save</button>
+        </div>
+        </details>
+        <div className="settings-row" style={{ borderTop: "none" }}>
           <button className="tool-btn" onClick={connectGmail} >Connect</button>
           {tokens && <button className="tool-btn" onClick={disconnect}>Disconnect ({tokens.email})</button>}
           {tokens && <button className="tool-btn" onClick={sync}>Sync now</button>}
@@ -156,6 +154,7 @@ export default function EmailPage() {
                 </div>
                 <div style={{ fontSize: 14, fontWeight: 600, marginTop: 2 }}>{e.subject}</div>
                 {e.snippet && <div style={{ fontSize: 12.5, color: "var(--ink-2)", marginTop: 4 }}>{e.snippet}</div>}
+                  <MailReader mail={e} />
                 {e.summary && (
                   <div style={{ fontSize: 12, color: "var(--accent-ink)", background: "var(--accent-soft)", padding: "6px 10px", borderRadius: 6, marginTop: 8 }}>
                     AI: {e.summary}
@@ -168,8 +167,7 @@ export default function EmailPage() {
                 )}
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <button className="tool-btn" onClick={() => promote(e.id, "task")}>→ Task</button>
-                <button className="tool-btn" onClick={() => promote(e.id, "note")}>→ Note</button>
+                <MailSaveButtons mail={e} />
                 {!e.summary && <button className="tool-btn" onClick={() => summarize(e.id)}>AI summary</button>}
                 <button className="tool-btn" onClick={() => togglProcessed(e.id, e.processed)}>{e.processed ? "Unmark" : "Done"}</button>
               </div>

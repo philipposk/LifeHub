@@ -1098,3 +1098,7 @@ button.nav-item {
 .brief-controls label,.mail-suggestion label { display:grid; gap:4px; font-size:13px; max-width:100%; }
 .mail-suggestion input,.brief-controls select,.brief-controls input { padding:7px; border:1px solid var(--line);border-radius:5px; background:var(--bg);color:var(--ink);max-width:100%; }
 .mail-suggestion .brief-controls { margin-top:8px; }
+
+.task-mail-body { margin: 0 0 10px 38px; color: var(--ink-2); }
+.mail-reader summary, .task-mail-body summary { cursor: pointer; font-size: 13px; }
+.mail-reader div, .task-mail-body div { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px 0; }

@@ -1,4 +1,5 @@
 "use client";
+import { MailReader, MailSaveButtons } from "@/components/MailSaveButtons";
 import { MailBriefing, MailSuggestion } from "@/components/MailBriefing";
 import Link from "next/link";
 import { useActorId, useInboxCaptures } from "@/lib/db/hooks";
@@ -24,14 +25,6 @@ export default function InboxPage() {
     await db().captures.update(capId, { processed: true });
   };
   const discardCap = async (capId: string) => { await db().captures.update(capId, { processed: true }); };
-  const promoteEmail = async (emailId: string, kind: "task" | "note") => {
-    const e = await db().emails.get(emailId);
-    if (!e) return;
-    const text = `${e.from}: ${e.subject}${e.snippet ? " — " + e.snippet : ""}`;
-    if (kind === "task") await addTask(e.subject || text, "today");
-    else await addNote(e.subject || "Email", text);
-    await db().emails.update(emailId, { promoted: kind, processed: true });
-  };
   const discardEmail = async (emailId: string) => { await db().emails.update(emailId, { processed: true }); };
 
   const total = inbox.length + emails.length;
@@ -67,11 +60,11 @@ export default function InboxPage() {
                   <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{e.from} · {new Date(e.receivedAt).toLocaleString()}</div>
                   <div style={{ fontSize: 13.5, fontWeight: 600 }}>{e.subject}</div>
                   {e.snippet && <div style={{ fontSize: 12, color: "var(--ink-2)" }}>{e.snippet}</div>}
+                  <MailReader mail={e} />
                   {e.summary && <div style={{ fontSize: 12, color: "var(--accent-ink)", background: "var(--accent-soft)", padding: "4px 8px", borderRadius: 6, marginTop: 4 }}>{e.summary}</div>}
                 </div>
                 <div style={{ display: "flex", gap: 6 }}>
-                  <button className="tool-btn" onClick={() => promoteEmail(e.id, "task")}>→ Task</button>
-                  <button className="tool-btn" onClick={() => promoteEmail(e.id, "note")}>→ Note</button>
+                  <MailSaveButtons mail={e} />
                   <button className="tool-btn" onClick={() => discardEmail(e.id)}>Done</button>
                 </div>
               </div>

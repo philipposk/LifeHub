@@ -55,6 +55,7 @@ export function NoteEditor({ note, onClose }: { note: NoteDraft | null; onClose:
           value={title}
           onChange={e => setTitle(e.target.value)}
         />
+        {note.sourceUrl?.startsWith("https://mail.google.com/") && <a className="tool-btn" href={note.sourceUrl} target="_blank" rel="noreferrer">Open original in Gmail</a>}
         <textarea
           className="ne-body"
           placeholder="Write your note… (markdown ok)"
