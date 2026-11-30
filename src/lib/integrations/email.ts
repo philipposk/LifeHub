@@ -24,21 +24,24 @@ function tokenSlot(actor: string) {
 }
 export async function getGmailTokens(): Promise<GmailTokens | null> {
   const actor = getActorId();
-  return db().transaction("rw", db().settings, db().emailAccounts, async () => {
-    const current = await db().settings.get(tokenSlot(actor));
-    if (current) return current.value as GmailTokens;
-    const legacy = (await db().settings.get("gmail.tokens"))?.value as GmailTokens | undefined;
-    if (!legacy) return null;
-    const account = await db().emailAccounts.get("gmail:" + (legacy.email || "primary"));
-    if (account?.userId !== actor) return null;
-    await db().settings.put({key:tokenSlot(actor),value:legacy});
-    await db().settings.delete("gmail.tokens");
-    return legacy;
-  });
+  const current = await db().settings.get(tokenSlot(actor));
+  if (current) return current.value as GmailTokens | null;
+
+  // Older installations used one slot. Only its recorded owner may read it.
+  const legacy = (await db().settings.get("gmail.tokens"))?.value as GmailTokens | undefined;
+  if (!legacy) return null;
+  const account = await db().emailAccounts.get("gmail:" + (legacy.email || "primary"));
+  return account?.userId === actor ? legacy : null;
 }
 export async function setGmailTokens(t: GmailTokens | null, actor = getActorId()) {
-  if (t === null) await db().settings.delete(tokenSlot(actor));
-  else await db().settings.put({ key: tokenSlot(actor), value: t });
+  await db().transaction("rw", db().settings, db().emailAccounts, async () => {
+    const legacy = (await db().settings.get("gmail.tokens"))?.value as GmailTokens | undefined;
+    if (legacy) {
+      const account = await db().emailAccounts.get("gmail:" + (legacy.email || "primary"));
+      if (account?.userId === actor) await db().settings.delete("gmail.tokens");
+    }
+    await db().settings.put({ key: tokenSlot(actor), value: t });
+  });
 }
 export async function getIMAPConfig(): Promise<IMAPConfig> {
   return ((await db().settings.get("imap.config"))?.value as IMAPConfig) || {};
