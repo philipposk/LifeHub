@@ -26,6 +26,11 @@ export async function POST(req: NextRequest) {
   if (!r.ok) return NextResponse.json({ error: await r.text() }, { status: 502 });
   const j = await r.json();
 
+  const scopes = typeof j.scope === "string" ? j.scope.split(/\s+/) : [];
+  if (!scopes.includes("https://www.googleapis.com/auth/gmail.readonly")) {
+    return NextResponse.json({ error: "gmail_read_permission_required" }, { status: 403 });
+  }
+
   // Resolve email of the authorized user
   let email = "";
   try {

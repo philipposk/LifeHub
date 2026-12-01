@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { exchangeGmailCode } from "@/lib/integrations/email";
 
@@ -24,13 +25,16 @@ export default function GmailCallback() {
       } else {
         setStatus("Token exchange failed. Check the client id/secret you saved.");
       }
-    })();
+    })().catch((error: unknown) => {
+      setStatus(error instanceof Error ? error.message : "Could not finish connecting Gmail.");
+    });
   }, [router, search]);
 
   return (
     <div style={{ padding: 60, textAlign: "center" }}>
       <div style={{ fontFamily: "Instrument Serif, serif", fontSize: 36 }}>Email</div>
       <div style={{ marginTop: 12, color: "var(--muted)" }}>{status}</div>
+      <Link href="/integrations/email">Return to email settings</Link>
     </div>
   );
 }

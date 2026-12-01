@@ -91,9 +91,14 @@ export async function exchangeGmailCode(code: string, state: string | null): Pro
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code, clientId: cfg.clientId, clientSecret: cfg.clientSecret, redirectUri: redirect }),
   });
-  if (!r.ok) return false;
-  const j = await r.json();
-  if (!j.accessToken || !j.refreshToken) return false;
+  const j = await r.json().catch(() => null);
+  if (!r.ok) {
+    if (j?.error === "gmail_read_permission_required") {
+      throw Error("To connect Gmail, allow LifeHub to view your email messages and settings on the Google permission screen.");
+    }
+    return false;
+  }
+  if (!j?.accessToken || !j.refreshToken) return false;
   await setGmailTokens({
     accessToken: j.accessToken,
     refreshToken: j.refreshToken,

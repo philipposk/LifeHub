@@ -1,6 +1,7 @@
 "use client";
 import { db, getActorId, uid, EmailRow, TaskRow } from "../db/schema";
 import { enqueue } from "../db/hooks";
+import { fullMailText, sourceURL } from "./mail-content";
 import { localDateKey } from "../date";
 import {
   ensureFreshGmailToken,
@@ -62,8 +63,9 @@ export async function catchUp(
 ) {
   const actor = getActorId();
   const sync = await syncGmailUnread();
-  if (!sync || "error" in sync)
+  if (!sync || ("error" in sync && sync.error === "no-token"))
     throw Error("Connect Gmail in Email settings, then try again.");
+  if ("error" in sync) throw Error(sync.error);
   const tokens = await getGmailTokens();
   const access = await ensureFreshGmailToken();
   if (!access || !tokens || actor !== getActorId())
@@ -130,6 +132,9 @@ export async function catchUp(
 export async function acceptBriefing(id: string, proposal: Proposal) {
   const actor = getActorId(),
     store = db();
+  const original = await store.emails.get(id);
+  if (!original || original.userId !== actor || original.processed || !original.briefing) return;
+  const body = await fullMailText(original);
   await store.transaction(
     "rw",
     [store.emails, store.tasks, store.notes, store.syncQueue, store.areas],
@@ -178,25 +183,19 @@ export async function acceptBriefing(id: string, proposal: Proposal) {
           areaId: area?.id || match?.areaId,
           chipLabel: area?.name || match?.chipLabel,
           chipCls: area?.cls || match?.chipCls,
-          gmailThread: m.threadId,
+          mailBody: body,
+          gmailThread: m.threadId || m.externalId,
           gmailAccount: m.accountId.slice(6),
         };
         await store.tasks.put(row);
         await enqueue("tasks", row.id, "upsert", row);
       }
-      const source = m.threadId
-        ? "https://mail.google.com/mail/u/?authuser=" +
-          encodeURIComponent(m.accountId.slice(6)) +
-          "#all/" +
-          encodeURIComponent(m.threadId)
-        : m.subject;
       const note = {
         id: uid(),
         userId: actor,
         title: proposal.action,
-        body: [m.from + " · " + m.subject, proposal.evidence, source].join(
-          "\n",
-        ),
+        body: [m.subject, proposal.evidence, body].join("\n\n"),
+        sourceUrl: sourceURL(m),
         tag: area?.name || "Mail worklog",
         pinned: false,
         createdAt: now,

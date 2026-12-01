@@ -27,8 +27,15 @@ export async function POST(req: NextRequest) {
     console.error("[gmail/sync] list failed", listR.status, body);
     let parsed: any = null;
     try { parsed = JSON.parse(body); } catch {}
+    const missingScope = parsed?.error?.details?.some(
+      (detail: { reason?: string }) => detail.reason === "ACCESS_TOKEN_SCOPE_INSUFFICIENT"
+    ) || parsed?.error?.errors?.some(
+      (item: { reason?: string }) => item.reason === "insufficientPermissions"
+    );
     return NextResponse.json({
-      error: parsed?.error?.message || body.slice(0, 500),
+      error: missingScope
+        ? "Reconnect Gmail in Email settings and allow LifeHub to view your email messages and settings."
+        : parsed?.error?.message || "Gmail sync failed. Try again.",
       status: listR.status,
       reason: parsed?.error?.errors?.[0]?.reason,
     }, { status: 502 });
