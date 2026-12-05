@@ -193,14 +193,14 @@ export async function addTask(text: string, section: string = "today", chipCls?:
   await enqueue("tasks", row.id, "upsert", row);
 }
 
-export async function addNote(title: string, body: string, tag?: string) {
+export async function addNote(title: string, body: string, tag?: string, pinned = false) {
   const row: NoteRow = {
     id: uid(),
     userId: getActorId(),
     title,
     body,
     tag,
-    pinned: false,
+    pinned,
     createdAt: Date.now(),
     updatedAt: Date.now(),
     syncState: "pending",
