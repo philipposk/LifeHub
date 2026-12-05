@@ -33,3 +33,17 @@ From Inbox, connect Gmail and choose Claude or OpenAI. Each run reviews up to fi
 Users may supply a provider key for the current screen session. An operator can instead configure a server key and set LIFEHUB_AI_OWNER_ID to the authorized Supabase user ID. Local development supports same-origin loopback requests. Google OAuth can be configured once through server-side GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or through the existing personal email settings. Register the app origin plus /integrations/email/callback as a Google redirect URI.
 
 Catch-up tests run with Node 22.18 or newer using `node --test tests/briefing.test.mjs`.
+
+### Notes editor regression check
+
+Start a local sample workspace **without Supabase credentials**: `npm ci`, then
+`npm run dev -- --hostname 127.0.0.1 --port 3000`. In another terminal:
+
+```bash
+npx playwright install chromium
+npm run test:notes:browser
+```
+
+This checks saving, cancelling and reopening notes in a fresh Chromium profile
+using local IndexedDB. No account is needed. Set `LIFEHUB_TEST_URL` for another
+loopback port, or `CHROMIUM_PATH` to use an existing local Chromium executable.

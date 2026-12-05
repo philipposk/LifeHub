@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:notes:browser": "node --test tests/browser/note-sessions.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.3",
@@ -37,6 +38,7 @@
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
     "eslint": "^8.56.0",
-    "eslint-config-next": "14.0.4"
+    "eslint-config-next": "14.0.4",
+    "playwright": "1.62.1"
   }
 }
