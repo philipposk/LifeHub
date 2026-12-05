@@ -73,7 +73,7 @@ export default function NotesPage() {
         ))}
       </div>
 
-      <NoteEditor note={editing} onClose={() => setEditing(null)} />
+      {editing && <NoteEditor key={editing.id ?? "new"} note={editing} onClose={() => setEditing(null)} />}
     </>
   );
 }
