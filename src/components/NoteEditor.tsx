@@ -1,25 +1,17 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { NoteRow } from "@/lib/db/schema";
 import { addNote, updateNote, deleteNote } from "@/lib/db/hooks";
 
 export type NoteDraft = Partial<NoteRow> & { id?: string };
 
-export function NoteEditor({ note, onClose }: { note: NoteDraft | null; onClose: () => void }) {
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [tag, setTag] = useState("");
-  const [pinned, setPinned] = useState(false);
+export function NoteEditor({ note, onClose }: { note: NoteDraft; onClose: () => void }) {
+  const [title, setTitle] = useState(note.title ?? "");
+  const [body, setBody] = useState(note.body ?? "");
+  const [tag, setTag] = useState(note.tag ?? "");
+  const [pinned, setPinned] = useState(note.pinned ?? false);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    setTitle(note?.title || "");
-    setBody(note?.body || "");
-    setTag(note?.tag || "");
-    setPinned(!!note?.pinned);
-  }, [note?.id, note?.title, note?.body, note?.tag, note?.pinned]);
-
-  if (!note) return null;
   const isEdit = !!note.id;
 
   const save = async () => {
@@ -29,8 +21,7 @@ export function NoteEditor({ note, onClose }: { note: NoteDraft | null; onClose:
       if (isEdit) {
         await updateNote(note.id!, { title: title.trim() || "Untitled", body, tag: tag.trim() || undefined, pinned });
       } else {
-        // addNote doesn't take pin; set it immediately after if needed
-        await addNote(title.trim() || "Untitled", body, tag.trim() || undefined);
+        await addNote(title.trim() || "Untitled", body, tag.trim() || undefined, pinned);
       }
       onClose();
     } finally {
