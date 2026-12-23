@@ -31,5 +31,12 @@
         }
       ]
     }
+  ],
+  "routes": [
+    {
+      "src": "/(?!robots\\.txt$).*",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(meta-webindexer|SERankingBacklinksBot).*" }],
+      "mitigate": { "action": "deny" }
+    }
   ]
 }
